@@ -1,0 +1,82 @@
+name: Build & Package Somatrix APK
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Compile & Package APK
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up OpenJDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Signing Keystores Exist
+        run: |
+          if [ ! -f "debug.keystore" ]; then
+            echo "Generating self-contained debug keystore..."
+            keytool -genkeypair -v -keystore debug.keystore -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Android Debug,O=Somatrix,C=US"
+          fi
+          if [ ! -f "my-upload-key.jks" ]; then
+            echo "Generating self-contained release keystore..."
+            keytool -genkeypair -v -keystore my-upload-key.jks -storepass android \
+              -alias upload -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Somatrix Release,O=Somatrix,C=US"
+          fi
+
+      - name: Ensure Gradlew Executable
+        run: chmod +x ./gradlew
+
+      - name: Build Debug & Release APKs
+        env:
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
+        run: ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace
+
+      - name: Stage APK Artifacts
+        run: |
+          mkdir -p release-artifacts
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk release-artifacts/Somatrix-v1.0-release.apk
+          fi
+          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk release-artifacts/Somatrix-v1.0-debug.apk
+          fi
+          echo "Staged APKs:"
+          ls -lh release-artifacts/
+
+      - name: Upload APKs to GitHub Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Somatrix-APKs
+          path: release-artifacts/*.apk
+          retention-days: 30
+
+      - name: Create GitHub Release & Attach APK (On Tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*.apk
+          generate_release_notes: true
