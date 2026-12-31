@@ -1,0 +1,6 @@
+{
+  "name": "Somatrix",
+  "description": "Offline-first retro chronic illness calendar and interoception tracker with 3x daily check-ins, onset-time tracking, 7-day intervention reviews, curated source-tiered evidence vault, and clinician CSV exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
