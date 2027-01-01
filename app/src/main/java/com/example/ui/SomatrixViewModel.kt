@@ -31,6 +31,7 @@ import com.example.domain.LagCorrelationAnalyzer
 import com.example.hardware.BarometerClient
 import com.example.reminders.ReminderScheduler
 import com.example.ui.theme.Colorway
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -328,6 +329,10 @@ class SomatrixViewModel(application: Application) : AndroidViewModel(application
                 }.onFailure { err ->
                     notifyMessage(err.message ?: "Pressure lookup failed. Enter hPa manually.")
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (err: Throwable) {
+                notifyMessage(err.message ?: "Pressure lookup failed. Enter hPa manually.")
             } finally {
                 isFetchingPressureFlow.value = false
             }
